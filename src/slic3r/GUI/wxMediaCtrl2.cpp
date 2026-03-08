@@ -20,7 +20,6 @@ class WXDLLIMPEXP_MEDIA
 public:
     GstElement *m_playbin; // GStreamer media element
 };
-#endif
 
 wxDEFINE_EVENT(EVT_MEDIA_CTRL_STAT, wxCommandEvent);
 

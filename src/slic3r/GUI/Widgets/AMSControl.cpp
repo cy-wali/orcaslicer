@@ -218,7 +218,7 @@ AMSControl::AMSControl(wxWindow *parent, wxWindowID id, const wxPoint &pos, cons
     SetMinSize(m_amswin->GetSize());
 
 
-    AddPage(m_amswin, wxEmptyString, false);
+    AddPage(m_amswin, " ", false);
 
 
     m_button_extruder_feed->Connect(wxEVT_COMMAND_BUTTON_CLICKED, wxCommandEventHandler(AMSControl::on_filament_load), NULL, this);
@@ -1003,7 +1003,7 @@ void AMSControl::AddAmsPreview(AMSinfo info, AMSModel type)
 
 void AMSControl::createAms(wxSimplebook* parent, int& idx, AMSinfo info, AMSPanelPos pos) {
     auto ams_item = new AmsItem(parent, info, info.ams_type, pos);
-    parent->InsertPage(idx, ams_item, wxEmptyString, true);
+    parent->InsertPage(idx, ams_item, " ", true);
     ams_item->set_selection(idx);
     idx++;
 
@@ -1089,7 +1089,7 @@ void AMSControl::createAmsPanel(wxSimplebook *parent, int &idx, std::vector<AMSi
     book_panel->Layout();
     book_panel->Fit();
 
-    parent->InsertPage(idx, book_panel, wxEmptyString, true);
+    parent->InsertPage(idx, book_panel, " ", true);
     ams1->SetBackgroundColour(StateColor::darkModeColorFor(AMS_CONTROL_DEF_LIB_BK_COLOUR));
     ams1->set_selection(idx);
     m_ams_item_list[infos[0].ams_id] = ams1;
@@ -1128,12 +1128,12 @@ void AMSControl::AddAms(AMSinfo info, AMSPanelPos pos)
 //
 //    if (info.nozzle_id == 1)
 //    {
-//        m_simplebook_extra_cans_left->AddPage(ams_item, wxEmptyString, false);
+//        m_simplebook_extra_cans_left->AddPage(ams_item, " ", false);
 //        ams_item->m_selection = m_simplebook_extra_cans_left->GetPageCount() - 1;
 //    }
 //    else if (info.nozzle_id == 0)
 //    {
-//        m_simplebook_extra_cans_right->AddPage(ams_item, wxEmptyString, false);
+//        m_simplebook_extra_cans_right->AddPage(ams_item, " ", false);
 //        ams_item->m_selection = m_simplebook_extra_cans_right->GetPageCount() - 1;
 //    }
 //
@@ -1179,7 +1179,7 @@ void AMSControl::AddAms(std::vector<AMSinfo> single_info, const std::string &ser
 //            ext_info.ams_id = std::to_string(VIRTUAL_TRAY_MAIN_ID);
 //            ext_info.nozzle_id = 0;
 //            ams_item = new AmsItem(m_simplebook_ams_right, ext_info, AMSModel::EXTRA_AMS);
-//            m_simplebook_ams_right->AddPage(ams_item, wxEmptyString, false);
+//            m_simplebook_ams_right->AddPage(ams_item, " ", false);
 //            ams_item->m_selection = m_simplebook_ams_right->GetPageCount() - 1;
 //        }
 //        else if (ams_id == VIRTUAL_TRAY_DEPUTY_ID)
@@ -1187,7 +1187,7 @@ void AMSControl::AddAms(std::vector<AMSinfo> single_info, const std::string &ser
 //            ext_info.ams_id = std::to_string(VIRTUAL_TRAY_DEPUTY_ID);
 //            ext_info.nozzle_id = 1;
 //            ams_item = new AmsItem(m_simplebook_ams_left, ext_info, AMSModel::EXTRA_AMS);
-//            m_simplebook_ams_left->AddPage(ams_item, wxEmptyString, false);
+//            m_simplebook_ams_left->AddPage(ams_item, " ", false);
 //            ams_item->m_selection = m_simplebook_ams_left->GetPageCount() - 1;
 //        }
 //        m_ams_generic_item_list[std::to_string(ams_id)] = ams_item;
@@ -1341,7 +1341,7 @@ void AMSControl::ShowFilamentTip(bool hasams)
     } else {
         // m_tip_load_info->SetLabelText(_L("Before loading, please make sure the filament is pushed into toolhead."));
         m_tip_right_top->Hide();
-        m_tip_load_info->SetLabelText(wxEmptyString);
+        m_tip_load_info->SetLabelText(" ");
     }
 
     m_tip_load_info->SetMinSize(AMS_STEP_SIZE);
@@ -1559,7 +1559,7 @@ void AMSControl::on_filament_load(wxCommandEvent &event)
     if (filament_id.empty())
     {
         MessageDialog msg_dlg(nullptr, _L("Filament type is unknown which is required to perform this action. Please set target filament's informations."),
-                              wxEmptyString, wxICON_WARNING | wxOK);
+                              " ", wxICON_WARNING | wxOK);
         msg_dlg.ShowModal();
         return;
     }

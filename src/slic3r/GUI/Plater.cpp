@@ -8881,9 +8881,6 @@ void Plater::priv::set_current_panel(wxPanel* panel, bool no_slice)
     if (!old_panel) {
         //BBS: only switch to the first panel when visible
         panel->Show();
-        //dynamic_cast<View3D *>(panel)->get_canvas3d()->render();
-        if (!panel->IsShownOnScreen())
-            return;
     }
 //#endif
     current_panel = panel;

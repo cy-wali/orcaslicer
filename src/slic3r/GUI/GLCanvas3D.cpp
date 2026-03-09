@@ -1939,7 +1939,11 @@ void GLCanvas3D::render(bool only_init)
         return;
 
     // ensures this canvas is current and initialized
-    if (!_is_shown_on_screen() || !_set_current() || !wxGetApp().init_opengl())
+    if (!_is_shown_on_screen())
+        return;
+    if (!_set_current())
+        return;
+    if (!wxGetApp().init_opengl())
         return;
 
     if (!is_initialized() && !init())

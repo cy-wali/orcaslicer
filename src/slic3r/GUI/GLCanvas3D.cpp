@@ -54,9 +54,6 @@
 #include <wx/tooltip.h>
 #include <wx/debug.h>
 #include <wx/fontutil.h>
-//#include <wx/textctrl.h>
-//#include <wx/combobox.h>
-//#include <wx/spinctrl.h>
 // Print now includes tbb, and tbb includes Windows. This breaks compilation of wxWidgets if included before wx.
 #include "libslic3r/Print.hpp"
 #include "libslic3r/SLAPrint.hpp"

@@ -12,6 +12,7 @@
 #include "slic3r/Utils/UndoRedo.hpp"
 #include "libslic3r/AppConfig.hpp"
 #include "libslic3r/TriangleMeshSlicer.hpp"
+#include "GLGizmoUtils.hpp"
 
 #include "imgui/imgui_internal.h"
 #include "slic3r/GUI/Field.hpp"
@@ -1186,16 +1187,21 @@ bool GLGizmoCut3D::on_init()
     // initiate info shortcuts
     const wxString ctrl  = GUI::shortkey_ctrl_prefix();
     const wxString alt   = GUI::shortkey_alt_prefix();
-    const wxString shift = _L("Shift+");
+    const wxString shift = GUI::shortkey_shift_prefix();
 
-    m_shortcuts_cut.push_back(std::make_pair(shift + _L("Drag"), _L("Draw cut line")));
+    m_shortcuts_cut = {
+        {_L("Drag"),                        _L("Move cut line")},
+        {shift + _L("Drag"),                _L("Draw cut line")}
+    };
 
-    m_shortcuts_connector.push_back(std::make_pair(_L("Left click"),         _L("Add connector")));
-    m_shortcuts_connector.push_back(std::make_pair(_L("Right click"),        _L("Remove connector")));
-    m_shortcuts_connector.push_back(std::make_pair(_L("Drag"),               _L("Move connector")));
-    m_shortcuts_connector.push_back(std::make_pair(shift + _L("Left click"), _L("Add connector to selection")));
-    m_shortcuts_connector.push_back(std::make_pair(alt   + _L("Left click"), _L("Remove connector from selection")));
-    m_shortcuts_connector.push_back(std::make_pair(ctrl  + "A",              _L("Select all connectors")));
+    m_shortcuts_connector = {
+        {_L("Left mouse button"),           _L("Add connector")},
+        {_L("Right mouse button"),          _L("Remove connector")},
+        {_L("Drag"),                        _L("Move connector")},
+        {shift + _L("Left mouse button"),   _L("Add connector to selection")},
+        {alt + _L("Left mouse button"),     _L("Remove connector from selection")},
+        {ctrl + "A",                        _L("Select all connectors")},
+    };
 
     return true;
 }
@@ -2311,28 +2317,27 @@ void GLGizmoCut3D::render_connectors_input_window(CutConnectors &connectors, flo
     }
 
     ImGui::Separator();
-
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6.0f, 10.0f));
-    float get_cur_y = ImGui::GetContentRegionMax().y + ImGui::GetFrameHeight() + y;
-    show_tooltip_information(x, get_cur_y);
-
     float f_scale = m_parent.get_gizmos_manager().get_layout_scale();
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6.0f, 4.0f * f_scale));
+    
+    TooltipButton(x, y);
 
     ImGui::SameLine();
+    GLGizmoUtils::BeginRightAlignedButtons({_L("Confirm connectors"), _L("Cancel")});
+    GLGizmoUtils::PushOrcaButtonStyle();
     if (m_imgui->button(_L("Confirm connectors"))) {
         unselect_all_connectors();
         set_connectors_editing(false);
     }
+    GLGizmoUtils::PopOrcaButtonStyle();
 
-    ImGui::SameLine(m_label_width + m_editing_window_width - m_imgui->calc_text_size(_L("Cancel")).x - m_imgui->get_style_scaling() * 8);
-
+    ImGui::SameLine();
     if (m_imgui->button(_L("Cancel"))) {
         reset_connectors();
         set_connectors_editing(false);
     }
 
-    ImGui::PopStyleVar(2);
+    ImGui::PopStyleVar(1);
 }
 
 void GLGizmoCut3D::render_build_size()
@@ -2636,10 +2641,14 @@ void GLGizmoCut3D::render_snap_specific_input(const std::string& label, const wx
 
 void GLGizmoCut3D::render_cut_plane_input_window(CutConnectors &connectors, float x, float y, float bottom_limit)
 {
-//    if (m_mode == size_t(CutMode::cutPlanar)) {
+    float f_scale = m_parent.get_gizmos_manager().get_layout_scale();
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6.0f, 4.0f * f_scale));
+    
+    const bool is_cut_plane_init = m_rotation_m.isApprox(Transform3d::Identity()) && m_bb_center.isApprox(m_plane_center);
+    const bool has_connectors = !connectors.empty();
+
     CutMode mode = CutMode(m_mode);
     if (mode == CutMode::cutPlanar || mode == CutMode::cutTongueAndGroove) {
-        const bool has_connectors = !connectors.empty();
 
         m_imgui->disabled_begin(has_connectors);
         if (render_cut_mode_combo())
@@ -2654,7 +2663,6 @@ void GLGizmoCut3D::render_cut_plane_input_window(CutConnectors &connectors, floa
         render_move_center_input(Z);
         ImGui::SameLine();
 
-        const bool is_cut_plane_init = m_rotation_m.isApprox(Transform3d::Identity()) && m_bb_center.isApprox(m_plane_center);
         m_imgui->disabled_begin(is_cut_plane_init);
             std::string act_name = _u8L("Reset cutting plane");
             if (render_reset_button("cut_plane", act_name)) {
@@ -2663,25 +2671,12 @@ void GLGizmoCut3D::render_cut_plane_input_window(CutConnectors &connectors, floa
             }
         m_imgui->disabled_end();
 
-//        render_flip_plane_button();
-
         if (mode == CutMode::cutPlanar) {
-            add_vertical_scaled_interval(0.75f);
+            ImGui::Separator();
 
             m_imgui->disabled_begin(!m_keep_upper || !m_keep_lower || m_keep_as_parts || (m_part_selection.valid() && m_part_selection.is_one_object()));
                 if (m_imgui->button(has_connectors ? _L("Edit connectors") : _L("Add connectors")))
                     set_connectors_editing(true);
-            m_imgui->disabled_end();
-
-            ImGui::SameLine(1.5f * m_control_width);
-
-            m_imgui->disabled_begin(is_cut_plane_init && !has_connectors);
-                act_name = _u8L("Reset cut");
-                if (m_imgui->button(wxString::FromUTF8(act_name), _L("Reset cutting plane and remove connectors"))) {
-                    Plater::TakeSnapshot snapshot(wxGetApp().plater(), act_name, UndoRedo::SnapshotType::GizmoAction);
-                    reset_cut_plane();
-                    reset_connectors();
-                }
             m_imgui->disabled_end();
         }
         else if (mode == CutMode::cutTongueAndGroove) {
@@ -2755,20 +2750,36 @@ void GLGizmoCut3D::render_cut_plane_input_window(CutConnectors &connectors, floa
 
     ImGui::Separator();
 
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6.0f, 10.0f));
-    float get_cur_y = ImGui::GetContentRegionMax().y + ImGui::GetFrameHeight() + y;
-    show_tooltip_information(x, get_cur_y);
-
-    float f_scale = m_parent.get_gizmos_manager().get_layout_scale();
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6.0f, 4.0f * f_scale));
+    TooltipButton(x, y);
+    
+    if (mode == CutMode::cutPlanar) {
+        m_imgui->disabled_begin(is_cut_plane_init && !has_connectors);
+        ImGui::SameLine();
+        if (m_imgui->button(_L("Reset"), _L("Reset cutting plane and remove connectors"))) {
+            Plater::TakeSnapshot snapshot(wxGetApp().plater(), "Reset Cut", UndoRedo::SnapshotType::GizmoAction);
+            reset_cut_plane();
+            reset_connectors();
+        }
+        m_imgui->disabled_end();
+    }
 
     ImGui::SameLine();
+    GLGizmoUtils::BeginRightAlignedButtons({_L("Perform cut"), _L("Cancel")});
+
     m_imgui->disabled_begin(!can_perform_cut());
-        if(m_imgui->button(_L("Perform cut")))
-            perform_cut(m_parent.get_selection());
+    GLGizmoUtils::PushOrcaButtonStyle();
+    if (m_imgui->button(_L("Perform cut")))
+        perform_cut(m_parent.get_selection());
+
+    GLGizmoUtils::PopOrcaButtonStyle();
     m_imgui->disabled_end();
 
-    ImGui::PopStyleVar(2);
+    ImGui::SameLine();
+    if (m_imgui->button(_L("Cancel"))) {
+        m_parent.reset_all_gizmos();
+    }
+
+    ImGui::PopStyleVar(1);
 }
 
 void GLGizmoCut3D::validate_connector_settings()
@@ -2868,27 +2879,47 @@ void GLGizmoCut3D::init_input_window_data(CutConnectors &connectors)
         m_label_width += ImGui::GetStyle().WindowPadding.x;
     }
 }
-
 void GLGizmoCut3D::render_input_window_warning() const
 {
-    if (! m_invalid_connectors_idxs.empty()) {
-        wxString out = /*wxString(ImGui::WarningMarkerSmall)*/ _L("Warning") + ": " + _L("Invalid connectors detected") + ":";
+    bool has_invalid_connectors = !m_invalid_connectors_idxs.empty();
+    bool has_keep_warning       = !m_keep_upper && !m_keep_lower;
+    bool has_placement_warning  = !has_valid_contour() || !has_valid_groove();
+
+    if (!has_invalid_connectors && !has_keep_warning && !has_placement_warning) {
+        return; 
+    }
+
+    float parent_width = ImGui::GetContentRegionAvail().x;
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGuiWrapper::to_ImVec4(ColorRGB::WARNING()));
+
+    ImGui::Separator();
+
+    if (has_invalid_connectors) {
+        wxString out = _L("Warning") + ": " + _L("Invalid connectors detected") + ":";
+
         if (m_info_stats.outside_cut_contour > size_t(0))
             out += "\n - " + format_wxstr(_L_PLURAL("%1$d connector is out of cut contour", "%1$d connectors are out of cut contour", m_info_stats.outside_cut_contour),
                                           m_info_stats.outside_cut_contour);
         if (m_info_stats.outside_bb > size_t(0))
             out += "\n - " + format_wxstr(_L_PLURAL("%1$d connector is out of object", "%1$d connectors are out of object", m_info_stats.outside_bb),
-                                           m_info_stats.outside_bb);
+                                          m_info_stats.outside_bb);
         if (m_info_stats.is_overlap)
             out += "\n - " + _L("Some connectors are overlapped");
-        m_imgui->text(out);
+
+        m_imgui->text_wrapped(out, parent_width);
     }
-    if (!m_keep_upper && !m_keep_lower)
-        m_imgui->text(/*wxString(ImGui::WarningMarkerSmall)*/ _L("Warning") + ": " + _L("Select at least one object to keep after cutting."));
-    if (!has_valid_contour())
-        m_imgui->text(/*wxString(ImGui::WarningMarkerSmall)*/ _L("Warning") + ": " + _L("Cut plane is placed out of object"));
-    else if (!has_valid_groove())
-        m_imgui->text(/*wxString(ImGui::WarningMarkerSmall)*/ _L("Warning") + ": " + _L("Cut plane with groove is invalid"));
+
+    if (has_keep_warning) {
+        m_imgui->text_wrapped(_L("Warning") + ": " + _L("Select at least one object to keep after cutting."), parent_width);
+    }
+
+    if (!has_valid_contour()) {
+        m_imgui->text_wrapped(_L("Warning") + ": " + _L("Cut plane is placed out of object"), parent_width);
+    } else if (!has_valid_groove()) {
+        m_imgui->text_wrapped(_L("Warning") + ": " + _L("Cut plane with groove is invalid"), parent_width);
+    }
+
+    ImGui::PopStyleColor(1);
 }
 
 void GLGizmoCut3D::on_render_input_window(float x, float y, float bottom_limit)
@@ -2917,43 +2948,11 @@ void GLGizmoCut3D::on_render_input_window(float x, float y, float bottom_limit)
         render_debug_input_window(x);
 }
 
-void GLGizmoCut3D::show_tooltip_information(float x, float y)
+void GLGizmoCut3D::TooltipButton(float x, float y)
 {
     auto &shortcuts = m_connectors_editing ? m_shortcuts_connector : m_shortcuts_cut;
 
-    float                      caption_max = 0.f;
-    for (const auto &short_cut : shortcuts) {
-        caption_max = std::max(caption_max, m_imgui->calc_text_size(short_cut.first).x);
-    }
-
-    ImTextureID normal_id = m_parent.get_gizmos_manager().get_icon_texture_id(GLGizmosManager::MENU_ICON_NAME::IC_TOOLBAR_TOOLTIP);
-    ImTextureID hover_id  = m_parent.get_gizmos_manager().get_icon_texture_id(GLGizmosManager::MENU_ICON_NAME::IC_TOOLBAR_TOOLTIP_HOVER);
-
-    caption_max += m_imgui->calc_text_size(std::string_view{": "}).x + 35.f;
-
-    float  scale       = m_parent.get_scale();
-    #ifdef WIN32
-        int dpi = get_dpi_for_window(wxGetApp().GetTopWindow());
-        scale *= (float) dpi / (float) DPI_DEFAULT;
-    #endif // WIN32
-    ImVec2 button_size = ImVec2(25 * scale, 25 * scale); // ORCA: Use exact resolution will prevent blur on icon
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {0, 0}); // ORCA: Dont add padding
-    ImGui::ImageButton3(normal_id, hover_id, button_size);
-
-    if (ImGui::IsItemHovered()) {
-        ImGui::BeginTooltip2(ImVec2(x, y));
-        auto draw_text_with_caption = [this, &caption_max](const wxString &caption, const wxString &text) {
-            m_imgui->text_colored(ImGuiWrapper::COL_ACTIVE, caption);
-            ImGui::SameLine(caption_max);
-            m_imgui->text_colored(ImGuiWrapper::COL_WINDOW_BG, text);
-        };
-
-        for (const auto &short_cut : shortcuts)
-            draw_text_with_caption(short_cut.first + ": ", short_cut.second);
-        ImGui::EndTooltip();
-    }
-    ImGui::PopStyleVar(2);
+    GLGizmoUtils::TooltipButton(m_imgui, m_parent, shortcuts, x, y);
 }
 
 bool GLGizmoCut3D::is_outside_of_cut_contour(size_t idx, const CutConnectors& connectors, const Vec3d cur_pos)

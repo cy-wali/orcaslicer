@@ -54,6 +54,9 @@
 #include <wx/tooltip.h>
 #include <wx/debug.h>
 #include <wx/fontutil.h>
+//#include <wx/textctrl.h>
+//#include <wx/combobox.h>
+//#include <wx/spinctrl.h>
 // Print now includes tbb, and tbb includes Windows. This breaks compilation of wxWidgets if included before wx.
 #include "libslic3r/Print.hpp"
 #include "libslic3r/SLAPrint.hpp"
@@ -4263,7 +4266,13 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
                 p = p->GetParent();
             auto *top_level_wnd = dynamic_cast<wxTopLevelWindow*>(p);
             //Orca: Set focus so hotkeys like 'tab' work when a notification is shown.
-            if (top_level_wnd != nullptr && top_level_wnd->IsActive())
+            // But don't steal focus from text input controls (fixes deselection bug when mouse leaves window)
+            wxWindow* focused = wxWindow::FindFocus();
+            bool focus_in_text_ctrl = focused != nullptr &&
+                (dynamic_cast<wxTextCtrl*>(focused) != nullptr ||
+                 dynamic_cast<wxComboBox*>(focused) != nullptr ||
+                 dynamic_cast<wxSpinCtrl*>(focused) != nullptr);
+            if (top_level_wnd != nullptr && top_level_wnd->IsActive() && !focus_in_text_ctrl)
                 m_canvas->SetFocus();
             m_mouse.position = pos.cast<double>();
             m_tooltip_enabled = false;

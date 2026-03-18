@@ -5415,6 +5415,12 @@ void GCode::append_full_config(const Print &print, std::string &str)
     static const std::set<std::string_view> banned_keys( {
         "compatible_printers"sv,
         "compatible_prints"sv,
+        // filament_colour_type stores a numeric enum ("0"=gradient, "1"=default) as a
+        // semicolon-separated string (e.g. "1;1;1;1"). Some firmware G-code parsers
+        // (e.g. Anycubic go-klipper) interpret this key as a filament-type name and
+        // crash on the short value.  The setting is only meaningful for the GUI/project
+        // state, no printer firmware needs it.
+        "filament_colour_type"sv,
         "print_host"sv,
         "print_host_webui"sv,
         "printhost_apikey"sv,
